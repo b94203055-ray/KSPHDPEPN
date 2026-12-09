@@ -162,7 +162,6 @@ let state = {
 const toolMap = {
   'NONE': '01-034684 (For 2" bung plug)',
   'SLQC': '01-034684 (For SLQC)',
-  'QCII': '153-366-2 (For QCII drum insert) & 01-034684 (For 2" bung plug)',
   'QCIII': '01-030940 (For QCIII drum insert) & 01-034684 (For 2" bung plug)'
 };
 
@@ -171,7 +170,8 @@ const basePackage = [
 ['T2','T2- Trilayer / Light blue'],
 ['T8','T8- Advantage / Dark blue'],
 ['XF','XF- PGI Trilayer / Light blue'],
-['XG','XG- PGI Advantage / Dark blue']
+['XG','XG- PGI Advantage / Dark blue'],
+['YF','YF- PGII Trilayer / Light blue']
 ];
 
 /* ===== Section B ===== */
@@ -185,6 +185,14 @@ const B_material_std = [
 
 const B_material_pgi = [
 ['6','FEP-encapsulated Silicone O-rings']
+];
+
+const B_material_pgii = [
+  ['','-- Select --'],
+  ['POE','POE O-rings'],
+  ['EPDM','EPDM O-rings'],
+  ['FKM','FKM O-rings'],
+  ['6','FEP-encapsulated Silicone O-rings']
 ];
 
 const B_weep = [
@@ -201,6 +209,15 @@ let w = val('B1');
 
 if(base==='XF' || base==='XG'){
     return '6';
+}
+
+/* PGII 可從四種 O-ring 選擇；
+   Silicone 對應 Section B = 6 */
+if(
+  (base === 'YF') &&
+  m === '6'
+){
+  return '6';
 }
 
 if(!m || !w) return null;
@@ -221,22 +238,19 @@ return null;
 const series = [
 ['','-- Select --'],
 ['NONE','No drum insert'],
-['QCII','QCII'],
 ['QCIII','QCIII'],
 ['SLQC','SLQC']
 ];
 
 const types = {
-QCII:[
-['DIT','DIT PFA QCII'],
-['DIP','DIP PE QCII']
-],
+
 QCIII:[
 ['DI3T-3','DI3T- PFA QCIII 3-port'],
 ['DI3T-4','DI3T- PFA QCIII 4-port'],
 ['DT3P-3','DT3P- PE QCIII 3-port'],
 ['DT3P-4','DT3P- PE QCIII 4-port']
 ],
+
 SLQC:[
 ['SLQC','SLQC port connections with dispense downtube and vent closure'],
 ['SLQC_OM','SLQC overmolding port connections']
@@ -258,19 +272,6 @@ let o = val('C2');
 
 if(s==='NONE') return '01';
 if(!s || !t || !o) return null;
-
-if(s==='QCII'){
-if(t==='DIT'){
-if(o==='SIL') return '03';
-if(o==='FKM') return '04';
-if(o==='EPDM') return '05';
-}
-if(t==='DIP'){
-if(o==='SIL') return '06';
-if(o==='FKM') return '07';
-if(o==='EPDM') return '08';
-}
-}
 
 if(s==='QCIII'){
 if(t==='DI3T-3'){
@@ -312,15 +313,6 @@ const shippingCapStd = [
     ['6','Vented shipping cap on DI']
 ];
 
-const shippingCapQCII = [
-    ['','-- Select --'],
-    ['0','Standard'],
-    ['3','Manual relief shipping cap'],
-    ['6','Vented shipping cap on DI'],
-    ['4','No 1/8" downtube (QCII only)'],
-    ['5','1/8" port plugged (QCII only)']
-];
-
 const others = [
 
 ["Chemical keycode",[
@@ -346,7 +338,7 @@ const others = [
 ["Special instructions",[
 ['','-- Select --'],
 ['0','Standard'],
-['3','No serial tag (QCIII only)']
+['3','No serial tag (QCIII DT3P Default)']
 ]],
 
 ["Shipping cap options",[
@@ -358,7 +350,7 @@ const others = [
 
 ["Manufacturing options",[
 ['','-- Select --'],
-['0','No Analytical data required']
+['0','Standard']
 ]],
 
 ["Assembly speical options",[
@@ -438,81 +430,167 @@ function update(){
   let t = val('C1');
 
   let base = val('S0');
-  let isPGI = (base === 'XF' || base === 'XG');
 
-  /* ================= PGI Logic ================= */
+  let isPGI =
+      (base === 'XF' || base === 'XG');
 
-  let bungSelect = document.getElementById('B0');
-  let weepSelect = document.getElementById('B1');
-  let c0 = document.getElementById('C0');
+  let isPGII =
+      (base === 'YF');
 
-  /* XF/XG 固定 Silicone O-ring */
-  if(isPGI){
+/* ================= PGI / PGII Logic ================= */
 
-      if(
-        !bungSelect.options.length ||
-        bungSelect.options[0].value !== '6'
-      ){
-          fill('B0', B_material_pgi);
-      }
+let bungSelect =
+    document.getElementById('B0');
 
-      bungSelect.value = '6';
-      bungSelect.disabled = true;
+let weepSelect =
+    document.getElementById('B1');
 
-      weepSelect.value = '';
-      weepSelect.disabled = true;
+let c0 =
+    document.getElementById('C0');
 
-      document.getElementById('row_B1').style.display = 'none';
+/* XF/XG：固定 FEP-encapsulated Silicone，跳過 Weep hole */
+if(isPGI){
 
-  }
-  else{
+    let needsPGIOptions =
+        bungSelect.options.length !== B_material_pgi.length ||
+        bungSelect.options[0]?.value !== '6';
 
-      if(
-        bungSelect.options.length &&
-        bungSelect.options[0].value === '6'
-      ){
-          fill('B0', B_material_std);
-      }
+    if(needsPGIOptions){
+        fill('B0', B_material_pgi);
+    }
 
-      bungSelect.disabled = false;
+    bungSelect.value = '6';
+    bungSelect.disabled = true;
 
-      weepSelect.disabled = false;
-      document.getElementById('row_B1').style.display = '';
+    weepSelect.value = '';
+    weepSelect.disabled = true;
 
-  }
+    document.getElementById('row_B1').style.display =
+        'none';
 
-  /* XF/XG 隱藏 SLQC */
-  for(let i=0;i<c0.options.length;i++){
+}
+/* YF：顯示四個 O-ring 選項 */
+else if(isPGII){
 
-      if(c0.options[i].value === 'SLQC'){
+    let currentBung =
+        bungSelect.value;
 
-          c0.options[i].hidden = isPGI;
+    let needsPGIIOptions =
+        bungSelect.options.length !== B_material_pgii.length ||
+        !Array.from(bungSelect.options)
+          .some(option => option.value === '6');
 
-      }
+    if(needsPGIIOptions){
 
-  }
+        fill('B0', B_material_pgii);
 
-  if(isPGI && c0.value === 'SLQC'){
+        if(
+            currentBung &&
+            B_material_pgii.some(
+                option => option[0] === currentBung
+            )
+        ){
+            bungSelect.value = currentBung;
+        }
 
-      c0.value = '';
+    }
 
-      s = '';
-      t = '';
+    bungSelect.disabled = false;
 
-  }
+    weepSelect.disabled = false;
+
+    document.getElementById('row_B1').style.display =
+        '';
+
+}
+/* T2/T8：顯示原本三個 O-ring 選項 */
+else{
+
+    let currentBung =
+        bungSelect.value;
+
+    let needsStandardOptions =
+        bungSelect.options.length !== B_material_std.length ||
+        Array.from(bungSelect.options)
+          .some(option => option.value === '6');
+
+    if(needsStandardOptions){
+
+        fill('B0', B_material_std);
+
+        if(
+            currentBung &&
+            B_material_std.some(
+                option => option[0] === currentBung
+            )
+        ){
+            bungSelect.value = currentBung;
+        }
+
+    }
+
+    bungSelect.disabled = false;
+
+    weepSelect.disabled = false;
+
+    document.getElementById('row_B1').style.display =
+        '';
+
+}
+
+/* XF/XG 隱藏 SLQC */
+/* YF/YG 隱藏 QCIII */
+
+for(let i = 0; i < c0.options.length; i++){
+
+    let option = c0.options[i];
+
+    if(option.value === 'SLQC'){
+
+        option.hidden = isPGI;
+
+    }
+    else if(option.value === 'QCIII'){
+
+        option.hidden = isPGII;
+
+    }
+    else{
+
+        option.hidden = false;
+
+    }
+
+}
+
+/* 清除不符合 Base package 的選擇 */
+
+if(
+    (isPGI && c0.value === 'SLQC') ||
+    (isPGII && c0.value === 'QCIII')
+){
+
+    c0.value = '';
+
+    s = '';
+    t = '';
+
+}
 
 /* ================= Type ================= */
 
-let typeSelect = document.getElementById('C1');
+let typeSelect =
+    document.getElementById('C1');
 
-let skip = (s === 'NONE');
+let skip =
+    (s === 'NONE');
 
 if(!s || skip){
 
     typeSelect.disabled = true;
 
     fill('C1',[
-      ['','-- Select --']
+        ['','-- Select --']
     ]);
 
 }
@@ -520,27 +598,61 @@ else{
 
     typeSelect.disabled = false;
 
-    if(isPGI && s === 'QCII'){
+    let current =
+        typeSelect.value;
 
-        let current = typeSelect.value;
+    let typeOptions = [];
 
-        fill('C1',[
-            ['DIT','DIT PFA QCII']
-        ]);
+    /*
+      YF + SLQC：
+      只允許 Overmolding SLQC port connections
+    */
+    if(isPGII && s === 'SLQC'){
 
-        typeSelect.value = 'DIT';
+        typeOptions = [
+            [
+              'SLQC_OM',
+              'SLQC overmolding port connections'
+            ]
+        ];
 
     }
     else{
 
-        let current = typeSelect.value;
+        typeOptions =
+            types[s] || [];
+
+    }
+
+    let existingValues =
+        Array.from(typeSelect.options)
+          .map(option => option.value);
+
+    let expectedValues = [
+        '',
+        ...typeOptions.map(option => option[0])
+    ];
+
+    let needsRebuild =
+        existingValues.length !== expectedValues.length ||
+        existingValues.some(
+            (value,index) =>
+                value !== expectedValues[index]
+        );
+
+    if(needsRebuild){
 
         fill('C1',[
-          ['','-- Select --'],
-          ...types[s]
+            ['','-- Select --'],
+            ...typeOptions
         ]);
 
-        if(current){
+        if(
+            current &&
+            typeOptions.some(
+                option => option[0] === current
+            )
+        ){
             typeSelect.value = current;
         }
 
@@ -553,7 +665,6 @@ else{
 s = val('C0');
 t = val('C1');
 skip = (s === 'NONE');
-
 
 /* ================= O-ring ================= */
 
@@ -600,10 +711,10 @@ else{
 
     chemSelect.disabled = skip;
 
-    /* QCII / QCIII 不允許 00 */
+    /* QCIII 不允許 00 */
 
     let hide00 =
-        (s === 'QCII' || s === 'QCIII');
+        (s === 'QCIII');
 
     for(let i=0;i<chemSelect.options.length;i++){
 
@@ -626,73 +737,180 @@ else{
 
 /* ================= Shipping cap ================= */
 
-let shipCap = document.getElementById('O2');
+let shipCap =
+    document.getElementById('O2');
 
-if(s === 'QCII'){
+if(s === 'SLQC'){
 
-    fill('O2', shippingCapQCII);
-
-}
-else{
-
-    fill('O2', shippingCapStd);
-
-    if(shipCap.value === '4' ||
-       shipCap.value === '5'){
-
-        shipCap.value = '0';
-
+    /* SLQC 只顯示 Standard */
+    if(
+        shipCap.options.length !== 1 ||
+        shipCap.options[0]?.value !== '0'
+    ){
+        fill('O2',[
+            ['0','Standard']
+        ]);
     }
 
-}
-
-if(skip){
-
-    shipCap.disabled = true;
     shipCap.value = '0';
+    shipCap.disabled = true;
+
+}
+else if(skip){
+
+    /* No drum insert 固定 Standard */
+    if(
+        shipCap.options.length !== 1 ||
+        shipCap.options[0]?.value !== '0'
+    ){
+        fill('O2',[
+            ['0','Standard']
+        ]);
+    }
+
+    shipCap.value = '0';
+    shipCap.disabled = true;
 
 }
 else{
+
+    let currentShipping =
+        shipCap.value;
+
+    let needsStandardList =
+        shipCap.options.length !== shippingCapStd.length ||
+        shipCap.options[0]?.value !== '';
+
+    if(needsStandardList){
+
+        fill('O2', shippingCapStd);
+
+        if(
+            currentShipping &&
+            shippingCapStd.some(
+                option => option[0] === currentShipping
+            )
+        ){
+            shipCap.value =
+                currentShipping;
+        }
+
+    }
 
     shipCap.disabled = false;
 
 }
+
 /* ================= Special ================= */
 
 let special = document.getElementById('O1');
 
-if(skip){
+/* SLQC / NONE 固定 Standard */
 
-    fill('O1',[
-      ['0','Standard']
-    ]);
+if(s === 'SLQC' || skip){
+
+    if(
+        special.options.length !== 1 ||
+        special.options[0]?.value !== '0'
+    ){
+
+        fill('O1',[
+            ['0','Standard']
+        ]);
+
+    }
 
     special.value = '0';
     special.disabled = true;
 
 }
-else if(t && t.includes('DT3P')){
 
-    fill('O1',[
-      ['3','QCIII no serial tag']
-    ]);
+/* QCIII + DT3P 固定 No serial tag */
+
+else if(
+    s === 'QCIII' &&
+    t &&
+    t.includes('DT3P')
+){
+
+    if(
+        special.options.length !== 1 ||
+        special.options[0]?.value !== '3'
+    ){
+
+        fill('O1',[
+            ['3','No serial tag (QCIII only)']
+        ]);
+
+    }
 
     special.value = '3';
     special.disabled = true;
 
 }
-else{
 
-    if(
-      special.options.length === 1 ||
-      special.options[0].value === '3'
-    ){
+/* QCIII 其他 Type 可自行選擇 */
 
-        fill('O1', others[1][1]);
+else if(s === 'QCIII'){
+
+    let currentSpecial = special.value;
+
+    let specialOptions = [
+        ['','-- Select --'],
+        ['0','Standard'],
+        ['3','No serial tag (QCIII only)']
+    ];
+
+    let currentValues =
+        Array.from(special.options)
+            .map(option => option.value);
+
+    let expectedValues =
+        specialOptions.map(option => option[0]);
+
+    let needsRebuild =
+        currentValues.length !== expectedValues.length ||
+        currentValues.some(
+            (value,index) =>
+                value !== expectedValues[index]
+        );
+
+    if(needsRebuild){
+
+        fill('O1', specialOptions);
+
+        if(
+            specialOptions.some(
+                option => option[0] === currentSpecial
+            )
+        ){
+
+            special.value = currentSpecial;
+
+        }
 
     }
 
     special.disabled = false;
+
+}
+
+/* 尚未選擇 Series */
+
+else{
+
+    if(
+        special.options.length !== 1 ||
+        special.options[0]?.value !== ''
+    ){
+
+        fill('O1',[
+            ['','-- Select --']
+        ]);
+
+    }
+
+    special.disabled = true;
 
 }
 
@@ -831,15 +1049,15 @@ if(missingField){
       "status warn";
 }
 
-/* QCII / QCIII 禁止使用 00 */
+/* QCIII 禁止使用 00 */
 
 else if(
-    (s === 'QCII' || s === 'QCIII') &&
+    (s === 'QCIII') &&
     keyCode === '00'
 ){
 
     status.innerText =
-      "⚠ QCII/QCIII cannot use 00-N/A keycode";
+      "⚠ QCIII cannot use 00-N/A keycode";
 
     status.className =
       "status warn";
